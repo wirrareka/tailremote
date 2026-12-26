@@ -239,6 +239,11 @@ void Input::receiveBinary(const uint8_t* data, size_t len) {
     std::lock_guard lock(mutex_);
     if (closed_) return;
     if (!sink_) syncDesktop();
+    if (wholeDesktop_) {
+        // Read every time: monitors can change, and there is no video pipeline to report it.
+        const LONG x = GetSystemMetrics(SM_XVIRTUALSCREEN), y = GetSystemMetrics(SM_YVIRTUALSCREEN);
+        bounds_ = RECT{x, y, x + GetSystemMetrics(SM_CXVIRTUALSCREEN), y + GetSystemMetrics(SM_CYVIRTUALSCREEN)};
+    }
     switch (tag) {
     case 0x01: { // mousemove: type(u8=1), mods(u8), x(u16), y(u16), seq(u32)
         if (len != 10) return;
@@ -334,6 +339,19 @@ void Input::receiveBinary(const uint8_t* data, size_t len) {
             static_cast<double>(xRaw) / 65535.0,
             static_cast<double>(yRaw) / 65535.0,
             static_cast<double>(amount));
+        break;
+    }
+    case 0x09: { // relative move: type(u8=9), mods(u8), dx(i16le), dy(i16le)
+        // Games read raw input and ignore absolute moves. Sent only over the ordered channel, so it has no seq.
+        if (len != 6) return;
+        const auto dx = static_cast<int16_t>(readLE16(data + 2));
+        const auto dy = static_cast<int16_t>(readLE16(data + 4));
+        if (dx || dy) mouse(MOUSEEVENTF_MOVE, dx, dy);
+        break;
+    }
+    case 0x0A: { // button without a position: type(u8=10), mods(u8), button(u8), down(u8)
+        if (len != 4 || data[2] >= kMouseButtonCount) return;
+        mouseButton(data[2], data[3] != 0);
         break;
     }
     default:

@@ -13,6 +13,8 @@ public:
         : bounds_(bounds), sink_(sink), sinkCtx_(sinkCtx) {}
     RECT bounds() { std::lock_guard lock(mutex_); return bounds_; }
     void setBounds(RECT bounds) { std::lock_guard lock(mutex_); bounds_ = bounds; }
+    /// Positions then span every monitor instead of one display.
+    void useWholeDesktop() { std::lock_guard lock(mutex_); wholeDesktop_ = true; }
     void receiveBinary(const uint8_t* data, size_t len);
     void release();
     void close();
@@ -37,6 +39,7 @@ private:
     uint32_t lastPointerSeq_ = 0;
     bool hasPointerSeq_ = false;
     bool closed_ = false;
+    bool wholeDesktop_ = false;
     double wheelX_ = 0.0;
     double wheelY_ = 0.0;
     bool magnifyActive_ = false;

@@ -92,6 +92,61 @@ void assertScanKey(Input& input, RecordedSink& sink, std::string_view code, WORD
     CHECK(sink.events[1].ki.dwFlags == (baseFlags | KEYEVENTF_KEYUP));
 }
 
+void testRelativeMouse() {
+    RecordedSink sink;
+    Input input(RECT{0, 0, 1920, 1080}, &RecordedSink::callback, &sink);
+
+    const uint8_t move[] = {0x09, 0, 0x05, 0x00, 0xFD, 0xFF}; // +5, -3
+    input.receiveBinary(move, sizeof(move));
+    CHECK(sink.events.size() == 1);
+    CHECK(sink.events[0].type == INPUT_MOUSE);
+    CHECK(sink.events[0].mi.dwFlags == MOUSEEVENTF_MOVE);
+    CHECK(sink.events[0].mi.dx == 5);
+    CHECK(sink.events[0].mi.dy == -3);
+
+    // Buttons must not move the pointer, and a repeated press is ignored.
+    sink.clear();
+    const uint8_t down[] = {0x0A, 0, 2, 1};
+    const uint8_t up[] = {0x0A, 0, 2, 0};
+    input.receiveBinary(down, sizeof(down));
+    input.receiveBinary(down, sizeof(down));
+    input.receiveBinary(up, sizeof(up));
+    CHECK(sink.events.size() == 2);
+    CHECK(sink.events[0].mi.dwFlags == MOUSEEVENTF_RIGHTDOWN);
+    CHECK(sink.events[1].mi.dwFlags == MOUSEEVENTF_RIGHTUP);
+
+    // A held button is released with the session.
+    sink.clear();
+    input.receiveBinary(down, sizeof(down));
+    input.release();
+    CHECK(sink.events.size() == 2);
+    CHECK(sink.events[1].mi.dwFlags == MOUSEEVENTF_RIGHTUP);
+
+    // Zero motion and malformed frames do nothing.
+    sink.clear();
+    const uint8_t still[] = {0x09, 0, 0, 0, 0, 0};
+    const uint8_t badButton[] = {0x0A, 0, 5, 1};
+    input.receiveBinary(still, sizeof(still));
+    input.receiveBinary(move, sizeof(move) - 1);
+    input.receiveBinary(badButton, sizeof(badButton));
+    input.receiveBinary(down, sizeof(down) - 1);
+    CHECK(sink.events.empty());
+}
+
+void testWholeDesktop() {
+    RecordedSink sink;
+    // The display is a small part of the desktop, yet the corners must reach the corners of the desktop.
+    Input input(RECT{100, 100, 200, 200}, &RecordedSink::callback, &sink);
+    input.useWholeDesktop();
+    const uint8_t topLeft[] = {0x01, 0, 0, 0, 0, 0, 1, 0, 0, 0};
+    const uint8_t bottomRight[] = {0x01, 0, 0xFF, 0xFF, 0xFF, 0xFF, 2, 0, 0, 0};
+    input.receiveBinary(topLeft, sizeof(topLeft));
+    input.receiveBinary(bottomRight, sizeof(bottomRight));
+    CHECK(sink.events.size() == 2);
+    CHECK(sink.events[0].mi.dx < 200 && sink.events[0].mi.dy < 200);
+    CHECK(sink.events[1].mi.dx > 65300 && sink.events[1].mi.dy > 65300);
+}
+
 void testScanCodeMapping() {
     RecordedSink sink;
     Input input(RECT{0, 0, 1920, 1080}, &RecordedSink::callback, &sink);
@@ -771,6 +826,8 @@ void testMagnify() {
 } // namespace
 
 int main(int argc, char** argv) {
+    testRelativeMouse();
+    testWholeDesktop();
     testScanCodeMapping();
     testHeldKeysRepeatReleaseAndMalformed();
     testMouseButtonsAndXButtons();

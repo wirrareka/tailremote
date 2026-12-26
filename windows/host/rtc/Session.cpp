@@ -163,7 +163,7 @@ void Session::onDataChannelMessageCb(void* ud, const uint8_t* data, size_t len) 
     auto* self = static_cast<Session*>(ud);
     if (!data || len == 0 || self->closed_.load(std::memory_order_acquire)) return;
     self->peerEventCount_.fetch_add(1, std::memory_order_relaxed);
-    if (data[0] >= 0x01 && data[0] <= 0x08) {
+    if (data[0] >= 0x01 && data[0] <= 0x0A) {
         self->input_.receiveBinary(data, len);
         if (len == 11 && data[0] == 0x03 && data[2] == 0 && self->textFocus_)
             self->textFocus_->request(self->input_.bounds());
@@ -359,8 +359,8 @@ bool Session::answer(const std::string& offer, const std::vector<std::string>& h
         const bool hdrPipeline = wantMain10 &&
                                  negotiatedCodec_ == TAILRTC_CODEC_H265 &&
                                  st.negotiated_h265_profile_id == 2;
-        startVideoLocked(encCodec, h264Profile, fitPolicy_, hdrPipeline);
-        syncAudioLocked(audio && st.audio_enabled != 0);
+        if (!inputOnly_) startVideoLocked(encCodec, h264Profile, fitPolicy_, hdrPipeline);
+        syncAudioLocked(audio && !inputOnly_ && st.audio_enabled != 0);
     } else {
         const std::string newUfrag = extractSdpAttr(offer, "a=ice-ufrag:");
         const std::string newPwd = extractSdpAttr(offer, "a=ice-pwd:");
@@ -377,7 +377,7 @@ bool Session::answer(const std::string& offer, const std::vector<std::string>& h
         }
         tailrtc_stats_t st{};
         tailrtc_get_stats(transport_, &st);
-        syncAudioLocked(audio && st.audio_enabled != 0);
+        syncAudioLocked(audio && !inputOnly_ && st.audio_enabled != 0);
     }
 
     answerBuf.resize(std::strlen(answerBuf.c_str()));

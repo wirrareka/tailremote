@@ -284,7 +284,11 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
                .set("deviceType", deviceType())
                .set("url", netAuthority.empty() ? std::string() : "https://" + netAuthority)
                .set("screenRecording", !outputs.empty())
-               .set("accessibility", true);
+               .set("accessibility", true)
+               .set("relativeMouse", true)
+               .set("inputOnly", true)
+               .set("desktopPixelWidth", GetSystemMetrics(SM_CXVIRTUALSCREEN))
+               .set("desktopPixelHeight", GetSystemMetrics(SM_CYVIRTUALSCREEN));
         auto codecs = payload.addArr("codecs");
         if (rtc.hevcSupported()) codecs.push("H265");
         codecs.push("H264");

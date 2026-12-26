@@ -58,6 +58,8 @@ public:
     bool switchDisplay(Display display, std::optional<int> fps, std::optional<int> maxBitrate,
                        std::optional<bool> showCursor = std::nullopt,
                        std::optional<std::string> expectedDisplayId = std::nullopt);
+    /// Keyboard and mouse for the whole desktop, without capturing anything. Call before answer().
+    void useInputOnly() { inputOnly_ = true; input_.useWholeDesktop(); }
     std::string currentDisplayId() const;
     bool answer(const std::string& offer, const std::vector<std::string>& hostIps, bool audio,
                 std::string& sdpOut, std::string& errOut,
@@ -99,6 +101,7 @@ private:
     int fps_, maxBitrate_, startBitrate_;
     std::atomic_bool offered_{false};
     bool rateConfigured_ = false;
+    bool inputOnly_ = false;
     std::string remoteIceUfrag_;
     std::string remoteIcePwd_;
     std::chrono::steady_clock::time_point created_ = std::chrono::steady_clock::now();
